@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image API Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: #555;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        input[type="text"],
+        input[type="file"],
+        input[type="url"],
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+            margin-top: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(235, 51, 73, 0.4);
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            display: none;
+        }
+
+        .result.success {
+            border-left-color: #38ef7d;
+            background: #f0fff4;
+        }
+
+        .result.error {
+            border-left-color: #eb3349;
+            background: #fff5f5;
+        }
+
+        .result h4 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .result pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .image-preview {
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .image-preview img {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .type-suggestions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .type-chip {
+            padding: 5px 12px;
+            background: #e8eaff;
+            color: #667eea;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid #667eea;
+        }
+
+        .type-chip:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e0e0e0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .endpoint-info {
+            background: #f0f0f0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #555;
+            margin-bottom: 15px;
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="container">
+        <h1>🖼️ Image API Test Dashboard</h1>
+
+        <!-- UPLOAD SECTION -->
+        <div class="card">
+            <h2>📤 Upload Image</h2>
+            <div class="endpoint-info">POST /api/v1/images/upload</div>
+
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('upload-file')">File Upload</button>
+                <button class="tab-btn" onclick="switchTab('upload-url')">URL Upload</button>
+            </div>
+
+            <!-- File Upload Tab -->
+            <div id="upload-file" class="tab-content active">
+                <form id="uploadFileForm">
+                    <div class="two-col">
+                        <div class="form-group">
+                            <label for="uploadType">Image Type (Dynamic - Any text)</label>
+                            <input type="text" id="uploadType" placeholder="e.g., banner, blog-post, product, avatar" required>
+                            <div class="type-suggestions">
+                                <span class="type-chip" onclick="setType('banner')">banner</span>
+                                <span class="type-chip" onclick="setType('blog-post')">blog-post</span>
+                                <span class="type-chip" onclick="setType('profile')">profile</span>
+                                <span class="type-chip" onclick="setType('product')">product</span>
+                                <span class="type-chip" onclick="setType('hero-section')">hero-section</span>
+                                <span class="type-chip" onclick="setType('gallery')">gallery</span>
+                                <span class="type-chip" onclick="setType('thumbnail')">thumbnail</span>
+                                <span class="type-chip" onclick="setType('custom-type')">custom-type</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="uploadID">ID (e.g., user123, post456)</label>
+                            <input type="text" id="uploadID" placeholder="Enter unique ID" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="uploadFile">Select Image (JPG/PNG, max 5MB)</label>
+                        <input type="file" id="uploadFile" accept="image/jpeg,image/jpg,image/png" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload Image</button>
+                </form>
+            </div>
+
+            <!-- URL Upload Tab -->
+            <div id="upload-url" class="tab-content">
+                <form id="uploadUrlForm">
+                    <div class="two-col">
+                        <div class="form-group">
+                            <label for="urlUploadType">Image Type (Dynamic - Any text)</label>
+                            <input type="text" id="urlUploadType" placeholder="e.g., banner, blog-post, product" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="urlUploadID">ID</label>
+                            <input type="text" id="urlUploadID" placeholder="Enter unique ID" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="imageUrl">Image URL</label>
+                        <input type="url" id="imageUrl" placeholder="https://example.com/image.jpg" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload from URL</button>
+                </form>
+            </div>
+
+            <div class="loading" id="uploadLoading">
+                <div class="loading-spinner"></div>
+                <p>Uploading...</p>
+            </div>
+            <div class="result" id="uploadResult"></div>
+        </div>
+
+        <!-- GET IMAGE SECTION -->
+        <div class="card">
+            <h2>🔍 Get Image by Type & ID</h2>
+            <div class="endpoint-info">GET /api/v1/images/:type/:id</div>
+            <form id="getImageForm">
+                <div class="two-col">
+                    <div class="form-group">
+                        <label for="getType">Image Type</label>
+                        <input type="text" id="getType" placeholder="e.g., banner, blog-post" required>
+                        <div class="type-suggestions">
+                            <span class="type-chip" onclick="setGetType('banner')">banner</span>
+                            <span class="type-chip" onclick="setGetType('blog-post')">blog-post</span>
+                            <span class="type-chip" onclick="setGetType('profile')">profile</span>
+                            <span class="type-chip" onclick="setGetType('product')">product</span>
+                            <span class="type-chip" onclick="setGetType('hero-section')">hero-section</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="getID">Image ID</label>
+                        <input type="text" id="getID" placeholder="Enter image ID" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">Get Image</button>
+            </form>
+            <div class="loading" id="getLoading">
+                <div class="loading-spinner"></div>
+                <p>Loading...</p>
+            </div>
+            <div class="result" id="getResult"></div>
+        </div>
+
+        <!-- LIST IMAGES SECTION -->
+        <div class="card">
+            <h2>📋 List All Images</h2>
+            <div class="endpoint-info">GET /api/v1/images?type=optional</div>
+            <form id="listImagesForm">
+                <div class="form-group">
+                    <label for="listType">Filter by Type (Optional - leave empty for all)</label>
+                    <input type="text" id="listType" placeholder="e.g., banner, blog-post (or leave empty)">
+                    <div class="type-suggestions">
+                        <span class="type-chip" onclick="setListType('')">All Types</span>
+                        <span class="type-chip" onclick="setListType('banner')">banner</span>
+                        <span class="type-chip" onclick="setListType('blog-post')">blog-post</span>
+                        <span class="type-chip" onclick="setListType('profile')">profile</span>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">List Images</button>
+            </form>
+            <div class="loading" id="listLoading">
+                <div class="loading-spinner"></div>
+                <p>Loading...</p>
+            </div>
+            <div class="result" id="listResult"></div>
+        </div>
+
+        <!-- DELETE IMAGE SECTION -->
+        <div class="card">
+            <h2>🗑️ Delete Image</h2>
+            <div class="endpoint-info">DELETE /api/v1/images/:type/:id</div>
+            <form id="deleteImageForm">
+                <div class="two-col">
+                    <div class="form-group">
+                        <label for="deleteType">Image Type</label>
+                        <input type="text" id="deleteType" placeholder="e.g., banner, blog-post" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="deleteID">Image ID</label>
+                        <input type="text" id="deleteID" placeholder="Enter image ID" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-danger">Delete Image</button>
+            </form>
+            <div class="loading" id="deleteLoading">
+                <div class="loading-spinner"></div>
+                <p>Deleting...</p>
+            </div>
+            <div class="result" id="deleteResult"></div>
+        </div>
+    </div>
+
+    <script>
+        // API Base URL - Change this to your server URL
+        const API_BASE = 'http://localhost:8081';
+
+        // Tab switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Type chip helpers
+        function setType(type) { document.getElementById('uploadType').value = type; }
+        function setGetType(type) { document.getElementById('getType').value = type; }
+        function setListType(type) { document.getElementById('listType').value = type; }
+
+        // Show result helper
+        function showResult(elementId, data, isError = false) {
+            const el = document.getElementById(elementId);
+            el.className = 'result ' + (isError ? 'error' : 'success');
+            el.innerHTML = `<h4>${isError ? '❌ Error' : '✅ Success'}</h4><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            el.style.display = 'block';
+        }
+
+        function showImagePreview(elementId, imageUrl, imageData) {
+            const el = document.getElementById(elementId);
+            el.className = 'result success';
+            el.innerHTML = `
+                <h4>✅ Image Found</h4>
+                <pre>${JSON.stringify(imageData, null, 2)}</pre>
+                <div class="image-preview">
+                    <img src="${imageUrl}" alt="Preview" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <p style="display:none; color:#999;">Image preview not available (may be a placeholder URL)</p>
+                </div>
+            `;
+            el.style.display = 'block';
+        }
+
+        // Upload File
+        document.getElementById('uploadFileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const loading = document.getElementById('uploadLoading');
+            const result = document.getElementById('uploadResult');
+
+            loading.style.display = 'block';
+            result.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('type', document.getElementById('uploadType').value);
+            formData.append('id', document.getElementById('uploadID').value);
+            formData.append('image', document.getElementById('uploadFile').files[0]);
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/images/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                showResult('uploadResult', data, !data.success);
+            } catch (error) {
+                showResult('uploadResult', { error: error.message }, true);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        // Upload URL
+        document.getElementById('uploadUrlForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const loading = document.getElementById('uploadLoading');
+            const result = document.getElementById('uploadResult');
+
+            loading.style.display = 'block';
+            result.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('type', document.getElementById('urlUploadType').value);
+            formData.append('id', document.getElementById('urlUploadID').value);
+            formData.append('url', document.getElementById('imageUrl').value);
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/images/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                showResult('uploadResult', data, !data.success);
+            } catch (error) {
+                showResult('uploadResult', { error: error.message }, true);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        // Get Image
+        document.getElementById('getImageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const loading = document.getElementById('getLoading');
+            const result = document.getElementById('getResult');
+
+            loading.style.display = 'block';
+            result.style.display = 'none';
+
+            const type = document.getElementById('getType').value;
+            const id = document.getElementById('getID').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/images/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+                const data = await response.json();
+
+                if (data.success && data.data) {
+                    showImagePreview('getResult', data.data.url, data);
+                } else {
+                    showResult('getResult', data, true);
+                }
+            } catch (error) {
+                showResult('getResult', { error: error.message }, true);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        // List Images
+        document.getElementById('listImagesForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const loading = document.getElementById('listLoading');
+            const result = document.getElementById('listResult');
+
+            loading.style.display = 'block';
+            result.style.display = 'none';
+
+            const type = document.getElementById('listType').value;
+            const url = type 
+                ? `${API_BASE}/api/v1/images?type=${encodeURIComponent(type)}`
+                : `${API_BASE}/api/v1/images`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                showResult('listResult', data, !data.success);
+            } catch (error) {
+                showResult('listResult', { error: error.message }, true);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+
+        // Delete Image
+        document.getElementById('deleteImageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const loading = document.getElementById('deleteLoading');
+            const result = document.getElementById('deleteResult');
+
+            loading.style.display = 'block';
+            result.style.display = 'none';
+
+            const type = document.getElementById('deleteType').value;
+            const id = document.getElementById('deleteID').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/images/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                showResult('deleteResult', data, !data.success);
+            } catch (error) {
+                showResult('deleteResult', { error: error.message }, true);
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

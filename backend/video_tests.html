@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VDL — Video Downloader API Tester</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+  /* ── Reset & Variables ─────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0a0a;
+    --surface:   #111111;
+    --border:    #222222;
+    --border-hi: #333333;
+    --accent:    #e8ff47;
+    --accent2:   #47ffcc;
+    --accent3:   #ff6b35;
+    --text:      #f0f0f0;
+    --muted:     #666666;
+    --danger:    #ff4545;
+    --success:   #47ffcc;
+    --pending:   #ffb347;
+    --mono:      'Space Mono', monospace;
+    --sans:      'Syne', sans-serif;
+    --radius:    4px;
+    --transition: 180ms cubic-bezier(.4,0,.2,1);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Noise texture overlay ─────────────────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: .6;
+  }
+
+  /* ── Layout ────────────────────────────────────────────────────────────── */
+  .app {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* ── Header ────────────────────────────────────────────────────────────── */
+  header {
+    padding: 48px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  header::after {
+    content: 'API';
+    position: absolute;
+    right: -10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--sans);
+    font-size: 120px;
+    font-weight: 800;
+    color: var(--border);
+    pointer-events: none;
+    letter-spacing: -6px;
+    line-height: 1;
+  }
+
+  .logo {
+    font-family: var(--sans);
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .subtitle {
+    color: var(--muted);
+    margin-top: 8px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .base-url-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border-hi);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    width: fit-content;
+  }
+
+  .base-url-bar label {
+    color: var(--accent);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .base-url-bar input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    width: 260px;
+  }
+
+  /* ── Tabs ──────────────────────────────────────────────────────────────── */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+
+  .tab {
+    padding: 10px 20px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color var(--transition), border-color var(--transition);
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Cards ─────────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    animation: fadeIn .25s ease;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px) } to { opacity:1; transform:none } }
+
+  .card-title {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .method-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+
+  .post { background: #1a3a1a; color: #7fff7f; border: 1px solid #2a5a2a; }
+  .get  { background: #1a2a3a; color: #7fccff; border: 1px solid #2a4a5a; }
+  .del  { background: #3a1a1a; color: #ff8f7f; border: 1px solid #5a2a2a; }
+
+  .endpoint-path {
+    color: var(--muted);
+    font-size: 11px;
+    margin-left: auto;
+    letter-spacing: 0;
+  }
+
+  /* ── Form Elements ─────────────────────────────────────────────────────── */
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .field label span { color: var(--accent3); }
+
+  input[type="text"],
+  input[type="url"],
+  select,
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border-hi);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+  }
+
+  select option { background: var(--surface); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .toggle-row label { font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* Toggle switch */
+  .toggle { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border-hi);
+    border-radius: 22px;
+    cursor: pointer;
+    transition: background var(--transition);
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    left: 3px; bottom: 3px;
+    width: 16px; height: 16px;
+    background: var(--muted);
+    border-radius: 50%;
+    transition: transform var(--transition), background var(--transition);
+  }
+  .toggle input:checked + .toggle-slider { background: #1a3a1a; }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); background: var(--accent); }
+
+  /* ── Buttons ────────────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity var(--transition), transform var(--transition);
+  }
+
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0a0a;
+  }
+
+  .btn-primary:hover:not(:disabled) { opacity: .88; }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+
+  .btn-danger:hover:not(:disabled) { background: #3a0a0a; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border-hi);
+  }
+
+  .btn-ghost:hover { color: var(--text); border-color: var(--text); }
+
+  .btn-sm { padding: 6px 12px; font-size: 11px; }
+
+  /* ── Response Area ──────────────────────────────────────────────────────── */
+  .response-wrap {
+    margin-top: 16px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+
+  .response-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .response-label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .status-pill {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+
+  .status-ok  { background: #0a2a1a; color: var(--success); border: 1px solid #1a4a2a; }
+  .status-err { background: #2a0a0a; color: var(--danger);  border: 1px solid #4a1a1a; }
+  .status-info{ background: #1a1a2a; color: #aaaaff;        border: 1px solid #2a2a4a; }
+
+  .response-box {
+    background: #050505;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    font-size: 12px;
+    line-height: 1.7;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: #c8ffc8;
+  }
+
+  /* ── Status badge inline ──────────────────────────────────────────────── */
+  .vid-status {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .vid-status.completed  { background:#0a2a1a; color: var(--success); }
+  .vid-status.pending    { background:#2a200a; color: var(--pending); }
+  .vid-status.downloading{ background:#0a1a2a; color: var(--accent2); }
+  .vid-status.failed     { background:#2a0a0a; color: var(--danger); }
+
+  /* ── Video List ─────────────────────────────────────────────────────────── */
+  .video-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .video-item {
+    background: var(--bg);
+    border: 1px solid var(--border-hi);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: start;
+    transition: border-color var(--transition);
+  }
+
+  .video-item:hover { border-color: var(--border-hi); }
+
+  .video-item-title {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .video-item-meta {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .video-item-meta .platform {
+    color: var(--accent2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 10px;
+  }
+
+  .video-item-actions { display: flex; gap: 6px; align-items: center; }
+
+  /* ── Divider ────────────────────────────────────────────────────────────── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 24px 0;
+  }
+
+  /* ── Loading spinner ────────────────────────────────────────────────────── */
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border-hi);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: inline-block;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  /* ── Scrollbar ──────────────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
+
+  /* ── Toast ──────────────────────────────────────────────────────────────── */
+  .toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 9999;
+  }
+
+  .toast {
+    background: var(--surface);
+    border: 1px solid var(--border-hi);
+    border-left: 3px solid var(--accent);
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    font-size: 12px;
+    animation: slideIn .2s ease;
+    max-width: 320px;
+  }
+
+  .toast.error { border-left-color: var(--danger); }
+  .toast.success { border-left-color: var(--success); }
+
+  @keyframes slideIn { from { opacity:0; transform: translateX(20px) } to { opacity:1; transform:none } }
+
+  /* ── Info fetch result ─────────────────────────────────────────────────── */
+  .info-card {
+    background: var(--bg);
+    border: 1px solid var(--border-hi);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    gap: 14px;
+    margin-top: 16px;
+  }
+
+  .info-thumb {
+    width: 80px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .info-thumb-placeholder {
+    width: 80px;
+    height: 60px;
+    background: var(--border);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 20px;
+  }
+
+  .info-title { font-family: var(--sans); font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .info-meta { font-size: 11px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* ── Poll indicator ─────────────────────────────────────────────────────── */
+  .polling-dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: inline-block;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">VDL<span>.</span></div>
+    <div class="subtitle">Video Downloader API — Test Console</div>
+    <div class="base-url-bar">
+      <label>BASE URL</label>
+      <input type="text" id="baseUrl" value="http://localhost:8081" />
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('download')">Download</button>
+    <button class="tab" onclick="switchTab('info')">Info</button>
+    <button class="tab" onclick="switchTab('list')">List Videos</button>
+    <button class="tab" onclick="switchTab('get')">Get / Poll</button>
+    <button class="tab" onclick="switchTab('delete')">Delete</button>
+  </div>
+
+  <!-- ── Panel: Download ────────────────────────────────────────────────── -->
+  <div class="panel active" id="panel-download">
+    <div class="card">
+      <div class="card-title">
+        <span class="method-badge post">POST</span>
+        Start Video Download
+        <span class="endpoint-path">/api/v1/videos/download</span>
+      </div>
+
+      <div class="field">
+        <label>Video URL <span>*</span></label>
+        <input type="url" id="dl-url" placeholder="https://www.youtube.com/watch?v=..." />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Quality</label>
+          <select id="dl-quality">
+            <option value="best">Best (auto)</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+            <option value="360">360p</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Format</label>
+          <select id="dl-format">
+            <option value="mp4">MP4</option>
+            <option value="webm">WebM</option>
+            <option value="mp3">MP3</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label class="toggle">
+          <input type="checkbox" id="dl-audio-only" onchange="onAudioToggle(this)" />
+          <span class="toggle-slider"></span>
+        </label>
+        <label for="dl-audio-only">Audio Only (MP3)</label>
+      </div>
+
+      <button class="btn btn-primary" id="dl-btn" onclick="startDownload()">
+        ▶ Start Download
+      </button>
+
+      <div class="response-wrap" id="dl-response-wrap" style="display:none">
+        <div class="response-header">
+          <span class="response-label">Response</span>
+          <span id="dl-status-pill" class="status-pill"></span>
+        </div>
+        <div class="response-box" id="dl-response"></div>
+
+        <div id="dl-poll-section" style="display:none; margin-top:14px;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <span class="polling-dot"></span>
+            <span style="font-size:12px; color:var(--muted)">Polling status…</span>
+          </div>
+          <div class="response-box" id="dl-poll-response" style="color:var(--accent2)"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick examples -->
+    <div class="card">
+      <div class="card-title">Quick Examples</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="fillExample('https://www.youtube.com/watch?v=dQw4w9WgXcQ','720','mp4')">YouTube 720p</button>
+        <button class="btn btn-ghost btn-sm" onclick="fillExample('https://www.youtube.com/watch?v=dQw4w9WgXcQ','best','mp4')">YouTube Best</button>
+        <button class="btn btn-ghost btn-sm" onclick="fillExample('https://www.youtube.com/watch?v=dQw4w9WgXcQ','best','mp3',true)">YouTube Audio</button>
+        <button class="btn btn-ghost btn-sm" onclick="fillExample('https://vimeo.com/148751763','1080','mp4')">Vimeo 1080p</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Panel: Info ─────────────────────────────────────────────────────── -->
+  <div class="panel" id="panel-info">
+    <div class="card">
+      <div class="card-title">
+        <span class="method-badge get">GET</span>
+        Fetch Video Info
+        <span class="endpoint-path">/api/v1/videos/info?url=</span>
+      </div>
+
+      <div class="field">
+        <label>Video URL <span>*</span></label>
+        <input type="url" id="info-url" placeholder="https://www.youtube.com/watch?v=..." />
+      </div>
+
+      <button class="btn btn-primary" id="info-btn" onclick="fetchInfo()">
+        ⬡ Fetch Metadata
+      </button>
+
+      <div id="info-result-card" style="display:none;"></div>
+
+      <div class="response-wrap" id="info-response-wrap" style="display:none">
+        <div class="response-header">
+          <span class="response-label">Raw Response</span>
+          <span id="info-status-pill" class="status-pill"></span>
+        </div>
+        <div class="response-box" id="info-response"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Panel: List ─────────────────────────────────────────────────────── -->
+  <div class="panel" id="panel-list">
+    <div class="card">
+      <div class="card-title">
+        <span class="method-badge get">GET</span>
+        List All Videos
+        <span class="endpoint-path">/api/v1/videos</span>
+      </div>
+
+      <div class="row" style="margin-bottom:16px;">
+        <div class="field">
+          <label>Filter by Status</label>
+          <select id="list-status">
+            <option value="">All</option>
+            <option value="pending">Pending</option>
+            <option value="downloading">Downloading</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:flex-end; padding-bottom:14px;">
+          <button class="btn btn-primary" onclick="listVideos()" style="width:100%;">↻ Refresh List</button>
+        </div>
+      </div>
+
+      <div id="list-response-wrap" style="display:none">
+        <div class="response-header" style="margin-bottom:12px;">
+          <span class="response-label" id="list-count-label">— videos</span>
+          <span id="list-status-pill" class="status-pill"></span>
+        </div>
+        <div class="video-list" id="video-list"></div>
+
+        <hr class="divider" />
+        <details>
+          <summary style="cursor:pointer; color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase;">Raw JSON</summary>
+          <div class="response-box" id="list-raw" style="margin-top:10px;"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Panel: Get / Poll ──────────────────────────────────────────────── -->
+  <div class="panel" id="panel-get">
+    <div class="card">
+      <div class="card-title">
+        <span class="method-badge get">GET</span>
+        Get / Poll Video Status
+        <span class="endpoint-path">/api/v1/videos/:id</span>
+      </div>
+
+      <div class="row" style="align-items:flex-end; margin-bottom:0;">
+        <div class="field">
+          <label>Video ID <span>*</span></label>
+          <input type="text" id="get-id" placeholder="uuid from download response" />
+        </div>
+        <div style="display:flex; gap:8px; padding-bottom:14px;">
+          <button class="btn btn-primary" onclick="getVideo()">Get Status</button>
+          <button class="btn btn-ghost" id="poll-btn" onclick="togglePoll()">⟳ Auto-Poll</button>
+        </div>
+      </div>
+
+      <div id="get-poll-info" style="display:none; margin:10px 0; font-size:12px; color:var(--muted);">
+        <span class="polling-dot"></span>
+        &nbsp;Polling every 3 seconds…
+        <button class="btn btn-ghost btn-sm" onclick="togglePoll()" style="margin-left:10px;">Stop</button>
+      </div>
+
+      <div class="response-wrap" id="get-response-wrap" style="display:none">
+        <div class="response-header">
+          <span class="response-label">Response</span>
+          <span id="get-status-pill" class="status-pill"></span>
+        </div>
+
+        <div id="get-info-card" style="display:none; margin-bottom:12px;"></div>
+
+        <div class="response-box" id="get-response"></div>
+
+        <div id="get-download-btn-wrap" style="display:none; margin-top:12px;">
+          <a id="get-download-link" class="btn btn-primary" href="#" target="_blank">⬇ Download File</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Panel: Delete ──────────────────────────────────────────────────── -->
+  <div class="panel" id="panel-delete">
+    <div class="card">
+      <div class="card-title">
+        <span class="method-badge del">DELETE</span>
+        Delete Video
+        <span class="endpoint-path">/api/v1/videos/:id</span>
+      </div>
+
+      <div class="field">
+        <label>Video ID <span>*</span></label>
+        <input type="text" id="del-id" placeholder="uuid of the video to delete" />
+      </div>
+
+      <button class="btn btn-danger" onclick="deleteVideo()">✕ Delete Video</button>
+
+      <div class="response-wrap" id="del-response-wrap" style="display:none">
+        <div class="response-header">
+          <span class="response-label">Response</span>
+          <span id="del-status-pill" class="status-pill"></span>
+        </div>
+        <div class="response-box" id="del-response"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.app -->
+
+<!-- Toast container -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+/* ── Helpers ─────────────────────────────────────────────────────────────── */
+const base = () => document.getElementById('baseUrl').value.replace(/\/$/, '');
+const url  = path => base() + path;
+
+let pollTimer = null;
+
+function toast(msg, type = 'info') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+function setLoading(btnId, loading) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.innerHTML = loading
+    ? `<span class="spinner"></span> Loading…`
+    : btn.dataset.label || btn.textContent;
+}
+
+function showResponse(prefix, data, httpStatus) {
+  const wrap = document.getElementById(`${prefix}-response-wrap`);
+  const box  = document.getElementById(`${prefix}-response`);
+  const pill = document.getElementById(`${prefix}-status-pill`);
+
+  wrap.style.display = 'block';
+  box.textContent = JSON.stringify(data, null, 2);
+
+  const ok = httpStatus >= 200 && httpStatus < 300;
+  pill.textContent = `HTTP ${httpStatus}`;
+  pill.className = `status-pill ${ok ? 'status-ok' : 'status-err'}`;
+}
+
+async function apiFetch(method, path, body = null) {
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url(path), opts);
+  const data = await res.json().catch(() => ({}));
+  return { data, status: res.status };
+}
+
+// Always build the download URL from the base + correct API path.
+// Never trust download_url from the server — it may be missing /api/v1.
+function fileUrl(id) {
+  return base() + '/api/v1/videos/' + id + '/file';
+}
+
+/* ── Tab switching ────────────────────────────────────────────────────────── */
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById(`panel-${name}`).classList.add('active');
+}
+
+/* ── Audio toggle ─────────────────────────────────────────────────────────── */
+function onAudioToggle(cb) {
+  const fmtSel = document.getElementById('dl-format');
+  const qualSel = document.getElementById('dl-quality');
+  if (cb.checked) {
+    fmtSel.value = 'mp3';
+    qualSel.value = 'best';
+    fmtSel.disabled = true;
+    qualSel.disabled = true;
+  } else {
+    fmtSel.disabled = false;
+    qualSel.disabled = false;
+    fmtSel.value = 'mp4';
+  }
+}
+
+/* ── Quick fill examples ─────────────────────────────────────────────────── */
+function fillExample(videoUrl, quality, format, audio = false) {
+  document.getElementById('dl-url').value = videoUrl;
+  document.getElementById('dl-quality').value = quality;
+  document.getElementById('dl-format').value = format;
+  const cb = document.getElementById('dl-audio-only');
+  cb.checked = audio;
+  onAudioToggle(cb);
+}
+
+/* ── Start Download ──────────────────────────────────────────────────────── */
+async function startDownload() {
+  const videoUrl  = document.getElementById('dl-url').value.trim();
+  const quality   = document.getElementById('dl-quality').value;
+  const format    = document.getElementById('dl-format').value;
+  const audioOnly = document.getElementById('dl-audio-only').checked;
+
+  if (!videoUrl) { toast('URL is required', 'error'); return; }
+
+  setLoading('dl-btn', true);
+  document.getElementById('dl-btn').dataset.label = '▶ Start Download';
+
+  try {
+    const { data, status } = await apiFetch('POST', '/api/v1/videos/download', {
+      url: videoUrl,
+      quality,
+      format,
+      audio_only: audioOnly,
+    });
+
+    showResponse('dl', data, status);
+
+    if (data.success && data.data?.id) {
+      toast('Download started! Polling status…', 'success');
+      startAutoDownloadPoll(data.data.id);
+      // Also pre-fill Get / Poll tab
+      document.getElementById('get-id').value = data.data.id;
+    } else {
+      toast('Request failed: ' + (data.message || 'unknown error'), 'error');
+    }
+  } catch (e) {
+    showResponse('dl', { error: e.message }, 0);
+    toast('Network error: ' + e.message, 'error');
+  } finally {
+    const btn = document.getElementById('dl-btn');
+    btn.disabled = false;
+    btn.innerHTML = '▶ Start Download';
+  }
+}
+
+let downloadPollTimer = null;
+
+function startAutoDownloadPoll(id) {
+  const section = document.getElementById('dl-poll-section');
+  const box = document.getElementById('dl-poll-response');
+  section.style.display = 'block';
+
+  if (downloadPollTimer) clearInterval(downloadPollTimer);
+
+  const poll = async () => {
+    try {
+      const { data } = await apiFetch('GET', `/api/v1/videos/${id}`);
+      box.textContent = JSON.stringify(data, null, 2);
+
+      if (data.data?.status === 'completed') {
+        clearInterval(downloadPollTimer);
+        section.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <span style="color:var(--success)">✓</span>
+            <span style="font-size:12px;color:var(--success)">Download complete!</span>
+            <a href="${fileUrl(data.data.id)}" class="btn btn-primary btn-sm" target="_blank">⬇ Download File</a>
+          </div>`;
+        toast('✓ Download complete!', 'success');
+      } else if (data.data?.status === 'failed') {
+        clearInterval(downloadPollTimer);
+        section.innerHTML = `<div style="color:var(--danger);font-size:12px;">✕ Download failed: ${data.data.error || 'unknown'}</div>`;
+        toast('Download failed', 'error');
+      }
+    } catch (e) {
+      box.textContent = 'Poll error: ' + e.message;
+    }
+  };
+
+  poll(); // immediate
+  downloadPollTimer = setInterval(poll, 3000);
+}
+
+/* ── Fetch Info ──────────────────────────────────────────────────────────── */
+async function fetchInfo() {
+  const videoUrl = document.getElementById('info-url').value.trim();
+  if (!videoUrl) { toast('URL is required', 'error'); return; }
+
+  const btn = document.getElementById('info-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> Fetching…`;
+
+  try {
+    const { data, status } = await apiFetch('GET', `/api/v1/videos/info?url=${encodeURIComponent(videoUrl)}`);
+    showResponse('info', data, status);
+
+    if (data.success && data.data) {
+      renderInfoCard(data.data);
+    }
+  } catch (e) {
+    showResponse('info', { error: e.message }, 0);
+    toast('Network error', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '⬡ Fetch Metadata';
+  }
+}
+
+function renderInfoCard(info) {
+  const card = document.getElementById('info-result-card');
+  const dur = info.duration ? `${Math.floor(info.duration/60)}m ${info.duration%60}s` : 'N/A';
+  card.style.display = 'block';
+  card.innerHTML = `
+    <div class="info-card">
+      ${info.thumbnail
+        ? `<img class="info-thumb" src="${info.thumbnail}" onerror="this.style.display='none'" />`
+        : `<div class="info-thumb-placeholder">🎬</div>`
+      }
+      <div>
+        <div class="info-title">${info.title || 'Untitled'}</div>
+        <div class="info-meta">
+          <span class="platform">${info.platform || '—'}</span>
+          <span>⏱ ${dur}</span>
+          <span>${info.formats?.length || 0} formats available</span>
+        </div>
+        ${info.description ? `<div style="font-size:11px;color:var(--muted);margin-top:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${info.description}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+/* ── List Videos ─────────────────────────────────────────────────────────── */
+async function listVideos() {
+  const status = document.getElementById('list-status').value;
+  const path   = status ? `/api/v1/videos?status=${status}` : '/api/v1/videos';
+
+  document.getElementById('list-response-wrap').style.display = 'block';
+  document.getElementById('video-list').innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0;"><span class="spinner"></span> Loading…</div>';
+
+  try {
+    const { data, status: httpStatus } = await apiFetch('GET', path);
+    const pill = document.getElementById('list-status-pill');
+    pill.textContent = `HTTP ${httpStatus}`;
+    pill.className = `status-pill ${httpStatus < 300 ? 'status-ok' : 'status-err'}`;
+
+    document.getElementById('list-raw').textContent = JSON.stringify(data, null, 2);
+    document.getElementById('list-count-label').textContent = `${data.count ?? 0} videos`;
+
+    renderVideoList(data.data || []);
+  } catch (e) {
+    document.getElementById('video-list').innerHTML = `<div style="color:var(--danger)">Error: ${e.message}</div>`;
+  }
+}
+
+function renderVideoList(videos) {
+  const container = document.getElementById('video-list');
+  if (!videos.length) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0;">No videos found.</div>';
+    return;
+  }
+
+  container.innerHTML = videos.map(v => {
+    const fileSize = v.file_size ? `${(v.file_size / 1024 / 1024).toFixed(1)} MB` : '';
+    const dur = v.duration ? `${Math.floor(v.duration/60)}m ${v.duration%60}s` : '';
+    const dl = v.status === 'completed' ? `<a href="${fileUrl(v.id)}" class="btn btn-ghost btn-sm" target="_blank">⬇</a>` : '';
+    return `
+      <div class="video-item">
+        <div>
+          <div class="video-item-title" title="${v.title || v.url}">${v.title || v.url}</div>
+          <div class="video-item-meta">
+            <span class="platform">${v.platform || '—'}</span>
+            <span class="vid-status ${v.status}">${v.status}</span>
+            ${dur ? `<span>⏱ ${dur}</span>` : ''}
+            ${fileSize ? `<span>${fileSize}</span>` : ''}
+            <span>${v.quality} · ${v.format}</span>
+          </div>
+        </div>
+        <div class="video-item-actions">
+          ${dl}
+          <button class="btn btn-ghost btn-sm" onclick="prefillGet('${v.id}')">View</button>
+          <button class="btn btn-danger btn-sm" onclick="prefillDelete('${v.id}')">✕</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function prefillGet(id) {
+  document.getElementById('get-id').value = id;
+  document.querySelectorAll('.tab')[3].click();
+  getVideo();
+}
+
+function prefillDelete(id) {
+  document.getElementById('del-id').value = id;
+  document.querySelectorAll('.tab')[4].click();
+}
+
+/* ── Get / Poll ──────────────────────────────────────────────────────────── */
+async function getVideo() {
+  const id = document.getElementById('get-id').value.trim();
+  if (!id) { toast('Video ID is required', 'error'); return; }
+
+  try {
+    const { data, status } = await apiFetch('GET', `/api/v1/videos/${id}`);
+    showResponse('get', data, status);
+
+    if (data.data) renderGetCard(data.data);
+  } catch (e) {
+    showResponse('get', { error: e.message }, 0);
+  }
+}
+
+function renderGetCard(v) {
+  const card = document.getElementById('get-info-card');
+  const dlWrap = document.getElementById('get-download-btn-wrap');
+  const dlLink = document.getElementById('get-download-link');
+
+  const fileSize = v.file_size ? `${(v.file_size / 1024 / 1024).toFixed(1)} MB` : '';
+  const dur = v.duration ? `${Math.floor(v.duration/60)}m ${v.duration%60}s` : '';
+
+  card.style.display = 'block';
+  card.innerHTML = `
+    <div style="background:var(--bg);border:1px solid var(--border-hi);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;">
+      <div style="font-family:var(--sans);font-size:13px;font-weight:600;margin-bottom:6px;">${v.title || 'Untitled'}</div>
+      <div style="font-size:11px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+        <span class="vid-status ${v.status}">${v.status}</span>
+        ${v.platform ? `<span style="color:var(--accent2);text-transform:uppercase;font-size:10px;letter-spacing:1px;">${v.platform}</span>` : ''}
+        ${dur ? `<span>⏱ ${dur}</span>` : ''}
+        ${fileSize ? `<span>${fileSize}</span>` : ''}
+        <span>${v.quality} · ${v.format}</span>
+      </div>
+      ${v.error ? `<div style="color:var(--danger);font-size:11px;margin-top:6px;">Error: ${v.error}</div>` : ''}
+    </div>`;
+
+  if (v.status === 'completed') {
+    dlWrap.style.display = 'block';
+    dlLink.href = fileUrl(v.id);
+  } else {
+    dlWrap.style.display = 'none';
+  }
+}
+
+function togglePoll() {
+  const id = document.getElementById('get-id').value.trim();
+  if (!id) { toast('Enter a Video ID first', 'error'); return; }
+
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    document.getElementById('get-poll-info').style.display = 'none';
+    document.getElementById('poll-btn').innerHTML = '⟳ Auto-Poll';
+    toast('Polling stopped');
+  } else {
+    document.getElementById('get-poll-info').style.display = 'block';
+    document.getElementById('poll-btn').innerHTML = '■ Stop';
+    getVideo();
+    pollTimer = setInterval(async () => {
+      await getVideo();
+      const box = document.getElementById('get-response');
+      try {
+        const data = JSON.parse(box.textContent);
+        if (['completed','failed'].includes(data.data?.status)) {
+          togglePoll();
+          toast(data.data.status === 'completed' ? '✓ Download complete!' : '✕ Download failed', data.data.status === 'completed' ? 'success' : 'error');
+        }
+      } catch {}
+    }, 3000);
+  }
+}
+
+/* ── Delete Video ─────────────────────────────────────────────────────────── */
+async function deleteVideo() {
+  const id = document.getElementById('del-id').value.trim();
+  if (!id) { toast('Video ID is required', 'error'); return; }
+
+  if (!confirm(`Delete video ${id}? This also removes the file from disk.`)) return;
+
+  try {
+    const { data, status } = await apiFetch('DELETE', `/api/v1/videos/${id}`);
+    showResponse('del', data, status);
+    if (data.success) toast('Video deleted', 'success');
+    else toast('Delete failed: ' + data.message, 'error');
+  } catch (e) {
+    showResponse('del', { error: e.message }, 0);
+    toast('Network error', 'error');
+  }
+}
+</script>
+</body>
+</html>
